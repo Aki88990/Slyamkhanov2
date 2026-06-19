@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Жасыл аймақтар — Алматы</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.css"/>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css"/>
+<link rel="stylesheet" href="css/styles.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;600;700&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<!-- TOP NAV -->
+<nav class="top-nav">
+  <a class="nav-logo" href="#">
+    <div class="logo-ring">🌳</div>
+    <span>Жасыл аймақтар <br><small>Алматы қаласы</small></span>
+  </a>
+  <div class="nav-search">
+    <span class="ico">🔍</span>
+    <input type="text" id="nav-search-input" placeholder="Аймақты іздеу..." oninput="filterParks()">
+  </div>
+  <div class="nav-tabs">
+    <button class="nav-tab" onclick="showView('map');setTimeout(()=>{map&&map.invalidateSize();renderMapView();},150)" id="ntab-map">🗺 Карта</button>
+    <button class="nav-tab active" onclick="showView('dashboard')" id="ntab-dashboard">📊 Статистика</button>
+    <button class="nav-tab" onclick="showView('complaints')">📩 Шағымдар</button>
+    <button class="nav-tab" onclick="showView('news')" id="ntab-news">📰 Жаңалықтар</button>
+  </div>
+  <div class="nav-right">
+    <button class="nav-icon-btn" onclick="toggleTheme()" id="btn-theme" title="Тақырып">🌙</button>
+    <button class="nav-lang" id="lang-btn" onclick="toggleLang()" title="Тілді ауыстыру">ҚАЗ</button>
+    <div id="user-badge-nav"></div>
+  </div>
+</nav>
+
+<div id="app-body">
+
+  
+  <nav id="left-nav">
+    <div class="lnav-section">
+      <button class="lnav-item active" onclick="showView('dashboard')" id="lnav-home"><span class="ico">🏠</span>Басты бет</button>
+      <button class="lnav-item active" onclick="showView('map')" id="lnav-map"><span class="ico">🗺</span>Карта</button>
+      <button class="lnav-item" id="lnav-areas" onclick="showView('map')"><span class="ico">🌳</span>Аймақтар</button>
+      <button class="lnav-item" id="lnav-routes" onclick="showView('map');setTimeout(()=>document.getElementById('route-panel').classList.add('open'),300)"><span class="ico">🧭</span>Маршруттар</button>
+      <button class="lnav-item" id="lnav-complaints" onclick="showView('complaints')">
+        <span class="ico">📩</span>Шағымдар<span class="lnav-badge" id="lnav-badge">0</span>
+      </button>
+    </div>
+    <div class="lnav-divider"></div>
+    <div class="lnav-section">
+      <button class="lnav-item" onclick="showView('ecology')" id="lnav-eco"><span class="ico">🌿</span>Экология</button>
+      <div class="lnav-sub" id="eco-sub">
+        <button class="lnav-sub-item active" onclick="showView('ecology');setEcoTab('overview')"><span>📊</span>Жалпы шолу</button>
+        <button class="lnav-sub-item" onclick="showView('ecology');setEcoTab('index')"><span>📈</span>Индекс</button>
+        <button class="lnav-sub-item" onclick="showView('ecology');setEcoTab('trends')"><span>📉</span>Трендтер</button>
+        <button class="lnav-sub-item" onclick="showView('ecology');setEcoTab('compare')"><span>⚖️</span>Салыстыру</button>
+      </div>
+      <button class="lnav-item" id="lnav-stats" onclick="showView('dashboard')"><span class="ico">📈</span>Статистика</button>
+      <button class="lnav-item" id="lnav-news" onclick="showView('news')"><span class="ico">📰</span>Жаңалықтар</button>
+    </div>
+    <div class="lnav-divider"></div>
+    <div class="lnav-section">
+      <button class="lnav-item" id="lnav-users" onclick="showView('users')"><span class="ico">👥</span>Пайдаланушылар</button>
+      <button class="lnav-item" id="lnav-settings" onclick="showView('settings')"><span class="ico">⚙️</span>Параметрлер</button>
+    </div>
+    <!-- Green slogan -->
+    <div style="margin-top:auto;padding:16px;text-align:center;">
+      <div style="font-size:28px;margin-bottom:6px;">🌱</div>
+      <div style="font-size:11px;font-weight:600;color:var(--leaf);font-family:'Unbounded',sans-serif;line-height:1.4;">Біздің қала —<br>біздің жасыл болашағымыз!</div>
+      <div style="font-size:10px;color:var(--muted);margin-top:4px;">Ағаш отырғызуға қосылыңыз 🌳</div>
+    </div>
+  </nav>
+
+  <!-- ════════════════ MAP VIEW ════════════════ -->
+  <div id="view-map" style="display:none;flex:1;overflow:hidden;position:relative;">
+    <!-- Left icon bar -->
+    <div id="map-left-bar">
+      <button class="mlb-btn active" id="btn-toggle-sidebar" title="Тізім" onclick="toggleParkSidebar()"><span class="ico">📋</span><span>Тізім</span></button>
+      <button class="mlb-btn" title="Қабаттар" onclick="openLayerPanel()"><span class="ico">🗂</span><span>Қабат</span></button>
+      <button class="mlb-btn" onclick="toggle3D()" id="btn-3d-side" title="2D/3D"><span class="ico">🏙</span><span>2D/3D</span></button>
+      <button class="mlb-btn" onclick="openRoutePanelDirect()" title="Маршрут"><span class="ico">🧭</span><span>Маршрут</span></button>
+      <button class="mlb-btn" onclick="locateMe()" title="Менің орным"><span class="ico">📍</span><span>Орным</span></button>
+      <button class="mlb-btn" onclick="openHelpModal()" title="Анықтама"><span class="ico">❓</span><span>Анықтама</span></button>
+    </div>
+
+
+    <!-- Park list sidebar -->
+    <div id="park-sidebar" style="width:300px;flex-shrink:0;background:var(--card);border-right:1px solid var(--border);display:flex;flex-direction:column;z-index:800;overflow:hidden;">
+      <!-- Stats bar -->
+      <div style="background:var(--forest);padding:12px 16px;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;flex-shrink:0;">
+        <div style="text-align:center;"><span id="stat-total" style="font-family:'Unbounded',sans-serif;font-size:18px;font-weight:700;color:var(--mint);display:block;">0</span><div style="font-size:9px;color:#8dbfaa;margin-top:2px;text-transform:uppercase;letter-spacing:.4px;">Аймақтар</div></div>
+        <div style="text-align:center;"><span id="stat-area" style="font-family:'Unbounded',sans-serif;font-size:18px;font-weight:700;color:var(--mint);display:block;">0</span><div style="font-size:9px;color:#8dbfaa;margin-top:2px;text-transform:uppercase;letter-spacing:.4px;">Жалпы га</div></div>
+        <div style="text-align:center;"><span id="stat-good" style="font-family:'Unbounded',sans-serif;font-size:18px;font-weight:700;color:var(--mint);display:block;">0</span><div style="font-size:9px;color:#8dbfaa;margin-top:2px;text-transform:uppercase;letter-spacing:.4px;">Жақсы</div></div>
+      </div>
+      <!-- Search -->
+      <div style="padding:10px 12px;border-bottom:1px solid var(--border);flex-shrink:0;">
+        <div style="position:relative;">
+          <span style="position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:13px;">🔍</span>
+          <input type="text" id="search-input" placeholder="Іздеу..." oninput="renderParkList()" style="width:100%;padding:8px 10px 8px 32px;border:1.5px solid var(--border);border-radius:8px;font-family:'DM Sans',sans-serif;font-size:13px;color:var(--text);background:var(--bg);outline:none;">
+        </div>
+        <!-- Filter buttons -->
+        <div id="filter-row" style="display:flex;gap:5px;flex-wrap:wrap;margin-top:8px;">
+          <button class="filter-btn active" data-type="all" onclick="setFilter('all',this)">Барлығы</button>
+          <button class="filter-btn fav" data-type="fav" onclick="setFilter('fav',this)">⭐</button>
+          <button class="filter-btn" data-type="park" onclick="setFilter('park',this)">🌳</button>
+          <button class="filter-btn" data-type="square" onclick="setFilter('square',this)">🏛</button>
+          <button class="filter-btn" data-type="alley" onclick="setFilter('alley',this)">🌿</button>
+          <button class="filter-btn" data-type="forest" onclick="setFilter('forest',this)">🌲</button>
+          <button class="filter-btn" data-type="garden" onclick="setFilter('garden',this)">🌺</button>
+        </div>
+      </div>
+      <!-- Park list -->
+      <div id="park-list" style="flex:1;overflow-y:auto;padding:8px;"></div>
+      <!-- Footer -->
+      <div style="padding:8px 10px;border-top:1px solid var(--border);display:flex;gap:6px;flex-shrink:0;">
+        <button onclick="fitAllMarkers()" style="flex:1;padding:7px 4px;border:1px solid var(--border);background:transparent;border-radius:6px;font-size:11px;cursor:pointer;font-family:'DM Sans',sans-serif;color:var(--muted);">🗺 Сыйдыру</button>
+        <button onclick="restoreDefaults()" style="flex:1;padding:7px 4px;border:1px solid var(--border);background:transparent;border-radius:6px;font-size:11px;cursor:pointer;font-family:'DM Sans',sans-serif;color:var(--muted);">🔄 Үлгі</button>
+        <button onclick="clearAllParks()" style="flex:1;padding:7px 4px;border:1.5px solid var(--red);background:transparent;border-radius:6px;font-size:11px;cursor:pointer;font-family:'DM Sans',sans-serif;color:var(--red);">🗑 Тазарту</button>
+      </div>
+    </div>
+    <!-- Map area -->
+    <div id="map-area" style="position:relative;flex:1;overflow:hidden;">
+      <div id="map"></div>
+      <div id="map3d"></div>
+      <div class="map-hint" style="position:absolute;bottom:62px;left:50%;transform:translateX(-50%);background:rgba(13,51,32,.82);color:#c8e6d4;padding:7px 16px;border-radius:18px;font-size:12px;z-index:500;pointer-events:none;">🖱 Картаны басып жаңа аймақ қосыңыз</div>
+
+      <!-- Map controls top-right -->
+      <div class="map-controls">
+        <div class="map-ctrl-group">
+          <button class="map-ctrl-btn" onclick="toggleTheme()" title="Тақырып">🌙</button>
+          <button class="map-ctrl-btn" id="btn-3d" onclick="toggle3D()"><span class="badge-3d">3D</span></button>
+          <button class="map-ctrl-btn" onclick="locateMe()" title="Орным">📍</button>
+        </div>
+        <button class="map-ctrl-btn" id="btn-clear-route" title="Бағытты өшіру" onclick="clearRoute()" style="display:none;border-radius:10px;border:1px solid var(--border);box-shadow:0 4px 14px var(--shadow);">✕</button>
+      </div>
+
+      <!-- Legend -->
+      <div class="legend">
+        <div class="legend-title">Экологиялық индекс</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#27a86e"></div>Өте жақсы (81–100)</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#4caf7d"></div>Жақсы (61–80)</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#c4a020"></div>Қанағаттанарлық (41–60)</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#e08c3a"></div>Нашар (21–40)</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#e05252"></div>Өте нашар (0–20)</div>
+      </div>
+
+      <!-- Route panel -->
+      <div class="route-panel" id="route-panel">
+        <div class="route-panel-head">
+          <h3>🧭 Бағыт</h3>
+          <button class="route-close" onclick="closeRoutePanel()">✕</button>
+        </div>
+        <div class="route-body" style="padding:12px 14px;">
+
+          <!-- FROM / TO points -->
+          <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:12px;">
+            <!-- FROM -->
+            <div style="background:var(--bg);border:1.5px solid var(--border);border-radius:10px;padding:8px 10px;display:flex;align-items:center;gap:8px;">
+              <span style="font-size:16px;flex-shrink:0;">🟢</span>
+              <div style="flex:1;min-width:0;">
+                <div style="font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin-bottom:1px;">Бастапқы нүкте</div>
+                <div id="route-from-label" style="font-size:12px;font-weight:500;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">—</div>
+              </div>
+              <div style="display:flex;gap:4px;flex-shrink:0;">
+                <button onclick="useMyLocation()" id="btn-use-geo" title="Менің орным" style="width:28px;height:28px;border-radius:6px;border:1px solid var(--border);background:var(--card);cursor:pointer;font-size:14px;display:grid;place-items:center;transition:.15s;" onmouseover="this.style.borderColor='var(--leaf)'" onmouseout="this.style.borderColor='var(--border)'">📍</button>
+                <button onclick="startPickFromMap()" id="btn-pick-map" title="Картадан таңдау" style="width:28px;height:28px;border-radius:6px;border:1px solid var(--border);background:var(--card);cursor:pointer;font-size:14px;display:grid;place-items:center;transition:.15s;" onmouseover="this.style.borderColor='var(--leaf)'" onmouseout="this.style.borderColor='var(--border)'">🗺</button>
+              </div>
+            </div>
+            <!-- Connector -->
+            <div style="display:flex;align-items:center;gap:8px;padding:0 14px;">
+              <div style="width:2px;height:14px;background:var(--border);margin-left:6px;"></div>
+            </div>
+            <!-- TO -->
+            <div style="background:var(--bg);border:1.5px solid var(--border);border-radius:10px;padding:8px 10px;display:flex;align-items:center;gap:8px;">
+              <span style="font-size:16px;flex-shrink:0;">🔴</span>
+              <div style="flex:1;min-width:0;">
+                <div style="font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin-bottom:1px;">Мақсат нүкте</div>
+                <div id="route-dest" style="font-size:12px;font-weight:500;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">—</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Pick from map hint -->
+          <div id="pick-map-hint" style="display:none;background:linear-gradient(135deg,var(--leaf),var(--pine));color:#fff;border-radius:8px;padding:8px 12px;font-size:12px;margin-bottom:10px;text-align:center;animation:fadeIn .2s;">
+            🖱️ Картаны басып бастапқы нүкте қойыңыз
+            <button onclick="cancelPickFromMap()" style="display:block;margin:6px auto 0;padding:4px 14px;background:rgba(255,255,255,.2);border:none;color:#fff;border-radius:6px;cursor:pointer;font-size:11px;font-family:'DM Sans',sans-serif;">Болдырмау</button>
+          </div>
+
+          <!-- All 3 modes result cards (always visible after route calculated) -->
+          <div id="route-all-modes" style="display:none;flex-direction:column;gap:6px;margin-bottom:10px;"></div>
+
+          <!-- Loading / error state -->
+          <div id="route-result"></div>
+
+          <!-- Recalculate button -->
+          <button id="btn-calc-route" onclick="recalculateRoute()" style="display:none;width:100%;padding:10px;background:var(--leaf);color:#fff;border:none;border-radius:8px;font-family:'DM Sans',sans-serif;font-size:13px;font-weight:600;cursor:pointer;margin-top:6px;transition:.2s;" onmouseover="this.style.background='var(--pine)'" onmouseout="this.style.background='var(--leaf)'">
+            🧭 Бағытты есептеу
+          </button>
+        </div>
+      </div>
+
+      <!-- Toast -->
+      <div class="toast" id="toast-map"></div>
+    </div>
+
+    <!-- Enhanced detail panel (right side) -->
+    <div id="detail-panel-wrap">
+      <div id="detail-panel"></div>
+    </div>
+
+    <!-- Bottom stats bar -->
+    <div id="map-bottom-bar" style="position:absolute;bottom:0;left:0;right:0;z-index:700;background:var(--card);border-top:1px solid var(--border);display:flex;align-items:center;justify-content:center;gap:30px;padding:9px 16px;box-shadow:0 -3px 10px var(--shadow);">
+      <div class="mbb-stat">
+        <span class="ico">🌳</span>
+        <div><div class="mbb-num" id="mbb-count">52</div><div class="mbb-label">Жасыл аймақтар</div></div>
+      </div>
+      <div class="mbb-stat">
+        <span class="ico">📐</span>
+        <div><div class="mbb-num" id="mbb-area">0</div><div class="mbb-label">Жалпы аудан (га)</div></div>
+      </div>
+      <div class="mbb-stat">
+        <span class="ico">👥</span>
+        <div><div class="mbb-num">3 842</div><div class="mbb-label">Пайдаланушылар</div></div>
+      </div>
+      <div class="mbb-stat">
+        <span class="ico">📩</span>
+        <div><div class="mbb-num" id="mbb-complaints">0</div><div class="mbb-label">Шағымдар</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════════════ DASHBOARD VIEW ════════════════ -->
+  <div id="view-dashboard" style="display:flex;flex:1;overflow:hidden;">
+    <div id="dash-main">
+      <div class="dash-top-bar">
+        <div>
+          <div class="dash-page-title">Қала экологиялық денсаулығы <span style="font-size:16px;cursor:pointer" title="Ақпарат">ℹ️</span></div>
+          <div class="dash-page-sub">Алматы қаласы • 2024 жыл</div>
+        </div>
+        <select class="dash-year-select"><option>2024 жыл</option><option>2023 жыл</option></select>
+        <div class="dash-date-range">📅 01.01.2024 – 31.12.2024 📋</div>
+        <button class="dash-export-btn" onclick="exportData()">⬇ Экспорт</button>
+      </div>
+
+      <!-- KPI Row -->
+      <div class="kpi-grid-top">
+        <div class="kpi-card accent">
+          <div class="kpi-header"><span class="kpi-label">Жалпы экологиялық индекс</span><span class="kpi-icon">🌍</span></div>
+          <div class="kpi-main"><span class="kpi-val" id="kpi-idx">—</span><span class="kpi-unit">/100</span></div>
+          <div class="kpi-delta pos" id="kpi-idx-lbl">Жақсы</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-header"><span class="kpi-label">Жасыл аймақтар саны</span><span class="kpi-icon">🌳</span></div>
+          <div class="kpi-main"><span class="kpi-val" id="kpi-count">—</span><span class="kpi-unit">аз</span></div>
+          <div class="kpi-delta pos">+3 өткен айға қарағанда</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-header"><span class="kpi-label">Жалпы аудан</span><span class="kpi-icon">📐</span></div>
+          <div class="kpi-main"><span class="kpi-val" id="kpi-area">—</span><span class="kpi-unit">га</span></div>
+          <div class="kpi-delta pos">+1.8%</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-header"><span class="kpi-label">Жасылдық деңгейі</span><span class="kpi-icon">🍃</span></div>
+          <div class="kpi-main"><span class="kpi-val">34</span><span class="kpi-unit">%</span></div>
+          <div class="kpi-delta pos">+1.8%</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-header"><span class="kpi-label">Азот диоксиді (NO₂)</span><span class="kpi-icon">💨</span></div>
+          <div class="kpi-main"><span class="kpi-val">24</span><span class="kpi-unit">мкг/м³</span></div>
+          <div class="kpi-delta pos">Төмен</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-header"><span class="kpi-label">Бөлшек бөлшектер PM2.5</span><span class="kpi-icon">🌫</span></div>
+          <div class="kpi-main"><span class="kpi-val">18</span><span class="kpi-unit">мкг/м³</span></div>
+          <div class="kpi-delta neg">-4 Төмен</div>
+        </div>
+      </div>
+
+      <!-- Charts Row 1: Line + Donut -->
+      <div class="charts-row">
+        <div class="chart-card">
+          <div class="chart-header">
+            <div>
+              <div class="chart-title">Экологиялық индекс динамикасы</div>
+              <div class="chart-sub">Ай бойынша өзгеріс</div>
+            </div>
+            <div class="chart-actions">
+              <button class="chart-btn active" onclick="setChartPeriod('month',this)">Ай бойынша</button>
+              <button class="chart-btn" onclick="setChartPeriod('year',this)">Жыл</button>
+            </div>
+          </div>
+          <div style="position:relative;width:100%;height:200px;">
+            <canvas id="chart-line" role="img" aria-label="Ecological index dynamics by month 2024">Monthly ecological index chart.</canvas>
+          </div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-header">
+            <div>
+              <div class="chart-title">Индекс бойынша үлес</div>
+              <div class="chart-sub" id="donut-total-label">— аймақ</div>
+            </div>
+          </div>
+          <div style="display:flex;gap:16px;align-items:center;">
+            <div style="position:relative;width:130px;height:130px;flex-shrink:0;">
+              <canvas id="chart-donut" role="img" aria-label="Distribution of zones by ecological index">Index distribution donut chart.</canvas>
+            </div>
+            <div id="donut-legend" style="font-size:11px;display:flex;flex-direction:column;gap:6px;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Charts Row 2: Trends + District bars -->
+      <div class="charts-row">
+        <div class="chart-card">
+          <div class="chart-title" style="margin-bottom:14px;">Аудандар бойынша салыстыру <span style="font-size:11px;color:var(--muted);font-family:'DM Sans';font-weight:400;"> — Индекс бойынша ⬇</span></div>
+          <div id="district-bars"></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-header">
+            <div>
+              <div class="chart-title">Шағымдар мен мәселелер</div>
+              <div class="chart-sub" id="complaint-total-label">Жалпы: 0</div>
+            </div>
+          </div>
+          <div style="display:flex;gap:12px;align-items:center;">
+            <div style="position:relative;width:110px;height:110px;flex-shrink:0;">
+              <canvas id="chart-complaints" role="img" aria-label="Complaint status distribution">Complaint donut chart.</canvas>
+            </div>
+            <div id="complaint-legend" style="font-size:11px;display:flex;flex-direction:column;gap:5px;"></div>
+          </div>
+          <div id="complaint-stats-list" style="margin-top:12px;"></div>
+        </div>
+      </div>
+
+      <!-- Trends row -->
+      <div class="charts-row">
+        <div class="chart-card">
+          <div class="chart-title" style="margin-bottom:12px;">Көрсеткіштер бойынша трендтер</div>
+          <div id="trends-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;"></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-title" style="margin-bottom:12px;">Соңғы жаңалықтар мен іс-шаралар</div>
+          <div id="news-list"></div>
+          <div class="news-more" style="display:flex;align-items:center;gap:4px;font-size:12px;color:var(--leaf);cursor:pointer;margin-top:8px;font-weight:500;" onclick="showView('news')">Барлық жаңалықтарды көру →</div>
+        </div>
+      </div>
+
+    </div>
+  
+
+<!-- ════ VIEW: ECOLOGY ════ -->
+<div id="view-ecology" style="display:none;flex:1;overflow-y:auto;background:var(--bg);">
+  <div style="max-width:1100px;margin:0 auto;padding:24px;">
+    <div style="margin-bottom:20px;">
+      <div style="font-family:'Unbounded',sans-serif;font-size:20px;font-weight:600;color:var(--text);margin-bottom:4px;">Экология бөлімі</div>
+      <div style="font-size:13px;color:var(--muted);">Алматы қаласының экологиялық жай-күйі</div>
+    </div>
+    <div style="display:flex;gap:4px;margin-bottom:20px;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:4px;width:fit-content;">
+      <button id="eco-tab-overview" class="eco-tab-btn active" onclick="setEcoTab('overview')">📊 Жалпы шолу</button>
+      <button id="eco-tab-index" class="eco-tab-btn" onclick="setEcoTab('index')">📈 Индекс</button>
+      <button id="eco-tab-trends" class="eco-tab-btn" onclick="setEcoTab('trends')">📉 Трендтер</button>
+      <button id="eco-tab-compare" class="eco-tab-btn" onclick="setEcoTab('compare')">⚖️ Салыстыру</button>
+    </div>
+    <!-- Overview -->
+    <div id="eco-content-overview">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:20px;">
+        <div style="background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;">
+          <div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin-bottom:8px;">🌍 Жалпы экол. индекс</div>
+          <div id="eco-avg" style="font-family:'Unbounded',sans-serif;font-size:28px;font-weight:700;color:var(--leaf);">—</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:4px;">/100</div>
+        </div>
+        <div style="background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;">
+          <div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin-bottom:8px;">💨 Ауа сапасы (AQI)</div>
+          <div style="font-family:'Unbounded',sans-serif;font-size:28px;font-weight:700;color:var(--text);">42</div>
+          <div style="font-size:12px;color:#2d8a56;margin-top:4px;">✓ Жақсы</div>
+        </div>
+        <div style="background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;">
+          <div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin-bottom:8px;">🌡 Орташа температура</div>
+          <div style="font-family:'Unbounded',sans-serif;font-size:28px;font-weight:700;color:var(--text);">16.2°C</div>
+          <div style="font-size:12px;color:var(--orange);margin-top:4px;">+1.1°C өткен жылға</div>
+        </div>
+        <div style="background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;">
+          <div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin-bottom:8px;">🌿 Жасылдану</div>
+          <div style="font-family:'Unbounded',sans-serif;font-size:28px;font-weight:700;color:var(--leaf);">34%</div>
+          <div style="font-size:12px;color:#2d8a56;margin-top:4px;">+1.8%</div>
+        </div>
+        <div style="background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;">
+          <div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin-bottom:8px;">🏭 NO₂</div>
+          <div style="font-family:'Unbounded',sans-serif;font-size:28px;font-weight:700;color:var(--text);">24 <span style="font-size:13px;font-weight:400;">мкг/м³</span></div>
+          <div style="font-size:12px;color:#2d8a56;margin-top:4px;">✓ Норма</div>
+        </div>
+        <div style="background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;">
+          <div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin-bottom:8px;">🌫 PM2.5</div>
+          <div style="font-family:'Unbounded',sans-serif;font-size:28px;font-weight:700;color:var(--orange);">18 <span style="font-size:13px;font-weight:400;">мкг/м³</span></div>
+          <div style="font-size:12px;color:var(--orange);margin-top:4px;">⚠ Орташа</div>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:2fr 1fr;gap:16px;">
+        <div style="background:var(--card);border:1px solid var(--border);border-radius:12px;padding:18px;">
+          <div style="font-family:'Unbounded',sans-serif;font-size:12px;margin-bottom:14px;">Экологиялық индекс динамикасы (2024)</div>
+          <div style="position:relative;height:200px;"><canvas id="eco-line-chart" role="img" aria-label="Ecology index">Chart</canvas></div>
+        </div>
+        <div style="background:var(--card);border:1px solid var(--border);border-radius:12px;padding:18px;">
+          <div style="font-family:'Unbounded',sans-serif;font-size:12px;margin-bottom:14px;">Үлес диаграммасы</div>
+          <div style="position:relative;height:160px;"><canvas id="eco-donut-chart" role="img" aria-label="Distribution">Chart</canvas></div>
+          <div id="eco-donut-legend" style="font-size:10px;margin-top:8px;display:flex;flex-direction:column;gap:3px;"></div>
+        </div>
+      </div>
+    </div>
+    <!-- Index tab -->
+    <div id="eco-content-index" style="display:none;">
+      <div style="background:var(--card);border:1px solid var(--border);border-radius:12px;padding:18px;">
+        <div style="font-family:'Unbounded',sans-serif;font-size:12px;margin-bottom:16px;">Нысандар бойынша рейтинг</div>
+        <div id="eco-index-list" style="max-height:520px;overflow-y:auto;"></div>
+      </div>
+    </div>
+    <!-- Trends tab -->
+    <div id="eco-content-trends" style="display:none;">
+      <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:16px;">
+        <div style="background:var(--card);border:1px solid var(--border);border-radius:12px;padding:18px;">
+          <div style="font-family:'Unbounded',sans-serif;font-size:12px;margin-bottom:12px;">Жасылдану % (2020–2024)</div>
+          <div style="position:relative;height:180px;"><canvas id="eco-trend-green" role="img" aria-label="Greenery trend">Chart</canvas></div>
+        </div>
+        <div style="background:var(--card);border:1px solid var(--border);border-radius:12px;padding:18px;">
+          <div style="font-family:'Unbounded',sans-serif;font-size:12px;margin-bottom:12px;">Ауа сапасы AQI (2020–2024)</div>
+          <div style="position:relative;height:180px;"><canvas id="eco-trend-aqi" role="img" aria-label="AQI trend">Chart</canvas></div>
+        </div>
+        <div style="background:var(--card);border:1px solid var(--border);border-radius:12px;padding:18px;">
+          <div style="font-family:'Unbounded',sans-serif;font-size:12px;margin-bottom:12px;">Ағаш отырғызу (мың дана)</div>
+          <div style="position:relative;height:180px;"><canvas id="eco-trend-trees" role="img" aria-label="Trees trend">Chart</canvas></div>
+        </div>
+        <div style="background:var(--card);border:1px solid var(--border);border-radius:12px;padding:18px;">
+          <div style="font-family:'Unbounded',sans-serif;font-size:12px;margin-bottom:12px;">Жасыл аудан өзгерісі (га)</div>
+          <div style="position:relative;height:180px;"><canvas id="eco-trend-area" role="img" aria-label="Area trend">Chart</canvas></div>
+        </div>
+      </div>
+    </div>
+    <!-- Compare tab -->
+    <div id="eco-content-compare" style="display:none;">
+      <div style="background:var(--card);border:1px solid var(--border);border-radius:12px;padding:18px;margin-bottom:16px;">
+        <div style="font-family:'Unbounded',sans-serif;font-size:12px;margin-bottom:16px;">Аудандар бойынша салыстыру</div>
+        <div style="position:relative;height:280px;"><canvas id="eco-compare-chart" role="img" aria-label="District comparison">Chart</canvas></div>
+      </div>
+      <div style="background:var(--card);border:1px solid var(--border);border-radius:12px;padding:18px;">
+        <div style="font-family:'Unbounded',sans-serif;font-size:12px;margin-bottom:14px;">Аймақ түрлері бойынша орташа индекс</div>
+        <div id="eco-type-compare" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════ VIEW: NEWS ════ -->
+<div id="view-news" style="display:none;flex:1;overflow-y:auto;background:var(--bg);">
+  <div style="max-width:900px;margin:0 auto;padding:24px;">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:12px;">
+      <div>
+        <div style="font-family:'Unbounded',sans-serif;font-size:20px;font-weight:600;color:var(--text);margin-bottom:4px;">Жаңалықтар мен іс-шаралар</div>
+        <div style="font-size:13px;color:var(--muted);">Алматының жасыл аймақтары туралы соңғы жаңалықтар</div>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button onclick="filterNews('all',this)" class="news-filter-btn active">Барлығы</button>
+        <button onclick="filterNews('event',this)" class="news-filter-btn">Іс-шаралар</button>
+        <button onclick="filterNews('eco',this)" class="news-filter-btn">Экология</button>
+        <button onclick="filterNews('infra',this)" class="news-filter-btn">Инфрақұрылым</button>
+      </div>
+    </div>
+    <div id="news-full-list"></div>
+  </div>
+</div>
+
+<!-- ════ VIEW: COMPLAINTS ════ -->
+<div id="view-complaints" style="display:none;flex:1;overflow-y:auto;background:var(--bg);">
+  <div style="max-width:1000px;margin:0 auto;padding:24px;">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:12px;">
+      <div>
+        <div style="font-family:'Unbounded',sans-serif;font-size:20px;font-weight:600;color:var(--text);margin-bottom:4px;">Шағымдар мен мәселелер</div>
+        <div style="font-size:13px;color:var(--muted);">Барлық тіркелген шағымдар тізімі</div>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button onclick="filterComplaints('all',this)" class="news-filter-btn active">Барлығы</button>
+        <button onclick="filterComplaints('open',this)" class="news-filter-btn">Жаңа</button>
+        <button onclick="filterComplaints('review',this)" class="news-filter-btn">Қарастырылуда</button>
+        <button onclick="filterComplaints('resolved',this)" class="news-filter-btn">Шешілді</button>
+      </div>
+    </div>
+    <div id="complaint-kpi-row" style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px;"></div>
+    <div id="complaints-full-list"></div>
+  </div>
+</div>
+
+<!-- ════ VIEW: USERS ════ -->
+<div id="view-users" style="display:none;flex:1;overflow-y:auto;background:var(--bg);">
+  <div style="max-width:900px;margin:0 auto;padding:24px;">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
+      <div>
+        <div style="font-family:'Unbounded',sans-serif;font-size:20px;font-weight:600;color:var(--text);margin-bottom:4px;">Пайдаланушылар</div>
+        <div style="font-size:13px;color:var(--muted);">Тіркелген қолданушылар тізімі</div>
+      </div>
+      <button onclick="openAuthModal()" style="padding:9px 18px;background:var(--leaf);color:#fff;border:none;border-radius:8px;font-family:'DM Sans',sans-serif;font-size:13px;font-weight:600;cursor:pointer;">+ Тіркелу</button>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px;">
+      <div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px;text-align:center;">
+        <div id="users-total" style="font-family:'Unbounded',sans-serif;font-size:24px;font-weight:700;color:var(--leaf);">0</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:4px;text-transform:uppercase;">Барлық қолданушы</div>
+      </div>
+      <div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px;text-align:center;">
+        <div id="users-contributions" style="font-family:'Unbounded',sans-serif;font-size:24px;font-weight:700;color:var(--text);">0</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:4px;text-transform:uppercase;">Жалпы үлестер</div>
+      </div>
+      <div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px;text-align:center;">
+        <div style="font-family:'Unbounded',sans-serif;font-size:24px;font-weight:700;color:var(--text);">3 842</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:4px;text-transform:uppercase;">Белсенді (демо)</div>
+      </div>
+    </div>
+    <div style="background:var(--card);border:1px solid var(--border);border-radius:12px;overflow:hidden;">
+      <div style="padding:14px 18px;border-bottom:1px solid var(--border);font-family:'Unbounded',sans-serif;font-size:12px;color:var(--muted);">Тіркелген қолданушылар</div>
+      <div id="users-list" style="padding:8px;min-height:80px;"></div>
+      <div id="users-empty" style="padding:40px;text-align:center;color:var(--muted);display:none;">
+        <div style="font-size:32px;margin-bottom:8px;">👥</div>
+        <div style="font-size:13px;margin-bottom:12px;">Тіркелген қолданушылар жоқ</div>
+        <button onclick="openAuthModal()" style="padding:8px 18px;background:var(--leaf);color:#fff;border:none;border-radius:8px;font-size:13px;cursor:pointer;font-family:'DM Sans',sans-serif;font-weight:600;">Тіркелу</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════ VIEW: SETTINGS ════ -->
+<div id="view-settings" style="display:none;flex:1;overflow-y:auto;background:var(--bg);">
+  <div style="max-width:700px;margin:0 auto;padding:24px;">
+    <div style="font-family:'Unbounded',sans-serif;font-size:20px;font-weight:600;color:var(--text);margin-bottom:4px;">Параметрлер</div>
+    <div style="font-size:13px;color:var(--muted);margin-bottom:24px;">Жүйе баптаулары мен теңшеулер</div>
+
+    <div style="background:var(--card);border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-bottom:14px;">
+      <div style="padding:13px 18px;border-bottom:1px solid var(--border);font-family:'Unbounded',sans-serif;font-size:12px;font-weight:600;">🎨 Сыртқы түр</div>
+      <div style="padding:16px 18px;display:flex;flex-direction:column;gap:14px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;">
+          <div><div style="font-size:14px;font-weight:500;color:var(--text);">Қараңғы тақырып</div><div style="font-size:12px;color:var(--muted);">Қараңғы режимді қосу/өшіру</div></div>
+          <div id="dark-toggle-wrap" onclick="toggleTheme();updateDarkToggle()" style="width:44px;height:24px;border-radius:12px;background:var(--border);position:relative;cursor:pointer;transition:.3s;">
+            <div id="dark-toggle-thumb" style="position:absolute;left:2px;top:2px;width:20px;height:20px;background:#fff;border-radius:50%;transition:.3s;box-shadow:0 1px 3px rgba(0,0,0,.25);"></div>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;">
+          <div><div style="font-size:14px;font-weight:500;color:var(--text);">Тіл</div><div style="font-size:12px;color:var(--muted);">Интерфейс тілі</div></div>
+          <select style="padding:6px 12px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;font-size:13px;cursor:pointer;" onchange="toast('Тіл: '+this.options[this.selectedIndex].text)">
+            <option>Қазақша</option><option>Русский</option><option>English</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div style="background:var(--card);border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-bottom:14px;">
+      <div style="padding:13px 18px;border-bottom:1px solid var(--border);font-family:'Unbounded',sans-serif;font-size:12px;font-weight:600;">🗺 Карта баптаулары</div>
+      <div style="padding:16px 18px;display:flex;flex-direction:column;gap:14px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;">
+          <div><div style="font-size:14px;font-weight:500;color:var(--text);">Жасыл полигондар</div><div style="font-size:12px;color:var(--muted);">Аймақтарды полигон ретінде көрсету</div></div>
+          <div id="poly-toggle-wrap" onclick="togglePolygons();updatePolyToggle()" style="width:44px;height:24px;border-radius:12px;background:var(--leaf);position:relative;cursor:pointer;transition:.3s;">
+            <div id="poly-toggle-thumb" style="position:absolute;left:22px;top:2px;width:20px;height:20px;background:#fff;border-radius:50%;transition:.3s;box-shadow:0 1px 3px rgba(0,0,0,.25);"></div>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;">
+          <div><div style="font-size:14px;font-weight:500;color:var(--text);">Карта тайлі</div><div style="font-size:12px;color:var(--muted);">Карта фоны стилі</div></div>
+          <select id="setting-tile" style="padding:6px 12px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;font-size:13px;cursor:pointer;" onchange="changeTile(this.value)">
+            <option value="carto">CartoDB Voyager</option>
+            <option value="osm">OpenStreetMap</option>
+            <option value="satellite">Спутник (Esri)</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div style="background:var(--card);border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-bottom:14px;">
+      <div style="padding:13px 18px;border-bottom:1px solid var(--border);font-family:'Unbounded',sans-serif;font-size:12px;font-weight:600;">💾 Деректерді басқару</div>
+      <div style="padding:12px 18px;display:flex;flex-direction:column;gap:8px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;background:var(--bg);border-radius:8px;">
+          <div><div style="font-size:13px;font-weight:500;color:var(--text);">Деректерді экспорттау</div><div style="font-size:11px;color:var(--muted);">JSON форматында жүктеу</div></div>
+          <button onclick="exportData()" style="padding:7px 14px;background:var(--leaf);color:#fff;border:none;border-radius:6px;font-size:12px;cursor:pointer;font-family:'DM Sans',sans-serif;font-weight:600;">⬇ Экспорт</button>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;background:var(--bg);border-radius:8px;">
+          <div><div style="font-size:13px;font-weight:500;color:var(--text);">Үлгі деректерін қалпына келтіру</div><div style="font-size:11px;color:var(--muted);">52 нысанды қайта жүктеу</div></div>
+          <button onclick="restoreDefaults()" style="padding:7px 14px;background:transparent;border:1px solid var(--border);border-radius:6px;font-size:12px;cursor:pointer;font-family:'DM Sans',sans-serif;color:var(--muted);">🔄 Қалпына</button>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;background:var(--bg);border-radius:8px;">
+          <div><div style="font-size:13px;font-weight:500;color:var(--red);">Барлық деректерді өшіру</div><div style="font-size:11px;color:var(--muted);">Қайтарылмайды!</div></div>
+          <button onclick="clearAllParks()" style="padding:7px 14px;background:transparent;border:1.5px solid var(--red);border-radius:6px;font-size:12px;cursor:pointer;font-family:'DM Sans',sans-serif;color:var(--red);">🗑 Өшіру</button>
+        </div>
+      </div>
+    </div>
+
+    <div style="background:linear-gradient(135deg,var(--leaf) 0%,var(--pine) 100%);border-radius:12px;padding:18px;color:#fff;">
+      <div style="font-family:'Unbounded',sans-serif;font-size:13px;font-weight:600;margin-bottom:6px;">🌳 Жасыл аймақтар мониторингі</div>
+      <div style="font-size:12px;opacity:.9;line-height:1.6;">Нұсқа 3.0 · Алматы қаласы · 2024<br>Деректер: OpenStreetMap, CartoDB<br>Маршруттау: OSRM</div>
+    </div>
+  </div>
+</div>
+</div>
+</div>
+
+<!-- ADD MODAL -->
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal">
+    <div class="modal-header"><span style="font-size:20px">🌱</span><h2 id="modal-title">Жаңа жасыл аймақ қосу</h2></div>
+    <div class="modal-body">
+      <div class="field"><label>Атауы *</label><input type="text" id="f-name" placeholder="мыс. Достық сквері"></div>
+      <div class="field-row">
+        <div class="field">
+          <label>Түрі *</label>
+          <select id="f-type">
+            <option value="park">🌳 Саябақ</option>
+            <option value="square">🏛 Сквер</option>
+            <option value="alley">🌿 Аллея</option>
+            <option value="forest">🌲 Орман</option>
+            <option value="garden">🌺 Бақша</option>
+          </select>
+        </div>
+        <div class="field"><label>Ауданы (га)</label><input type="number" id="f-area" placeholder="мыс. 12.5" min="0" step="0.1"></div>
+      </div>
+      <div class="field">
+        <label>Күй-жағдайы *</label>
+        <select id="f-status">
+          <option value="good">✅ Жақсы</option>
+          <option value="warning">⚠️ Назар қажет</option>
+          <option value="critical">🔴 Критикалық</option>
+        </select>
+      </div>
+      <div class="field"><label>Ескертпе</label><textarea id="f-note" placeholder="Қосымша ақпарат..."></textarea></div>
+      <div class="field-row" id="coord-fields">
+        <div class="field"><label>Ендік</label><input type="text" id="f-lat" readonly style="opacity:.6"></div>
+        <div class="field"><label>Бойлық</label><input type="text" id="f-lng" readonly style="opacity:.6"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" onclick="closeModal()">Болдырмау</button>
+      <button class="btn-primary" onclick="saveModal()">Сақтау</button>
+    </div>
+  </div>
+</div>
+
+<!-- AUTH -->
+<div class="auth-overlay" id="auth-overlay">
+  <div class="auth-modal">
+    <div class="auth-head"><h2>🌳 Жасыл Алматы</h2><p>Азаматтық экологиялық қызмет</p></div>
+    <div class="auth-tabs">
+      <button class="auth-tab active" onclick="switchAuthTab('login')">Кіру</button>
+      <button class="auth-tab" onclick="switchAuthTab('register')">Тіркелу</button>
+    </div>
+    <div class="auth-body" id="auth-body-login">
+      <input type="email" id="auth-login-email" placeholder="E-mail">
+      <input type="password" id="auth-login-pass" placeholder="Құпиясөз">
+      <div class="auth-error" id="auth-login-err"></div>
+      <button class="auth-submit" onclick="doLogin()">Кіру</button>
+      <div class="auth-hint">Жазылмағансыз ба? Тіркелу қосымшасын басыңыз</div>
+    </div>
+    <div class="auth-body" id="auth-body-register" style="display:none">
+      <input type="text" id="auth-reg-name" placeholder="Атыңыз">
+      <input type="email" id="auth-reg-email" placeholder="E-mail">
+      <input type="password" id="auth-reg-pass" placeholder="Құпиясөз (≥4 таңба)">
+      <div class="auth-error" id="auth-reg-err"></div>
+      <button class="auth-submit" onclick="doRegister()">Тіркелу</button>
+    </div>
+  </div>
+</div>
+
+<!-- LIGHTBOX -->
+<div class="lightbox" id="lightbox" onclick="closeLightbox()">
+  <button class="lightbox-close" onclick="closeLightbox()">✕</button>
+  <img id="lightbox-img" alt="">
+</div>
+
+<!-- USER MENU -->
+<div id="user-menu" class="user-menu"></div>
+
+<!-- TOAST (global) -->
+<div class="toast" id="toast"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.js"></script>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<!-- ════ LAYER PANEL ════ -->
+<div id="layer-panel" style="position:fixed;top:54px;left:288px;z-index:1400;width:260px;background:var(--card);border:1px solid var(--border);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.18);display:none;overflow:hidden;">
+  <div style="padding:12px 16px;background:var(--forest);color:#fff;display:flex;justify-content:space-between;align-items:center;">
+    <span style="font-family:'Unbounded',sans-serif;font-size:13px;font-weight:600;">🗂 Қабаттар</span>
+    <button onclick="closeLayerPanel()" style="background:transparent;border:none;color:#fff;cursor:pointer;font-size:16px;width:22px;height:22px;display:grid;place-items:center;">✕</button>
+  </div>
+  <div style="padding:12px;">
+    <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin-bottom:8px;">Карта қабаттары</div>
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:9px 12px;border-radius:8px;background:var(--bg);margin-bottom:6px;cursor:pointer;" onclick="toggleLayer('markers')">
+      <div style="display:flex;align-items:center;gap:10px;"><span style="font-size:18px;">📍</span><div><div style="font-size:13px;font-weight:500;color:var(--text);">Маркерлер</div><div style="font-size:11px;color:var(--muted);">Нысан белгілері</div></div></div>
+      <div id="t-markers" style="width:40px;height:22px;border-radius:11px;background:var(--leaf);position:relative;transition:.3s;"><div style="position:absolute;left:20px;top:2px;width:18px;height:18px;background:#fff;border-radius:50%;transition:.3s;box-shadow:0 1px 3px rgba(0,0,0,.2);"></div></div>
+    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:9px 12px;border-radius:8px;background:var(--bg);margin-bottom:6px;cursor:pointer;" onclick="toggleLayer('polygons')">
+      <div style="display:flex;align-items:center;gap:10px;"><span style="font-size:18px;">🟢</span><div><div style="font-size:13px;font-weight:500;color:var(--text);">Полигондар</div><div style="font-size:11px;color:var(--muted);">Жасыл аймақ шекаралары</div></div></div>
+      <div id="t-polygons" style="width:40px;height:22px;border-radius:11px;background:var(--leaf);position:relative;transition:.3s;"><div style="position:absolute;left:20px;top:2px;width:18px;height:18px;background:#fff;border-radius:50%;transition:.3s;box-shadow:0 1px 3px rgba(0,0,0,.2);"></div></div>
+    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:9px 12px;border-radius:8px;background:var(--bg);margin-bottom:12px;cursor:pointer;" onclick="toggle3D();updateLayerToggles()">
+      <div style="display:flex;align-items:center;gap:10px;"><span style="font-size:18px;">🏙</span><div><div style="font-size:13px;font-weight:500;color:var(--text);">3D ғимараттар</div><div style="font-size:11px;color:var(--muted);">Тек 3D режимде</div></div></div>
+      <div id="t-3d" style="width:40px;height:22px;border-radius:11px;background:var(--border);position:relative;transition:.3s;"><div style="position:absolute;left:2px;top:2px;width:18px;height:18px;background:#fff;border-radius:50%;transition:.3s;box-shadow:0 1px 3px rgba(0,0,0,.2);"></div></div>
+    </div>
+    <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin-bottom:8px;">Карта тайлі</div>
+    <div style="display:grid;gap:6px;">
+      <button onclick="changeTile('carto');setActiveTile(this)" class="tile-select-btn" style="display:flex;align-items:center;gap:8px;padding:8px 12px;border:1.5px solid var(--leaf);border-radius:8px;background:var(--pale);cursor:pointer;font-family:'DM Sans',sans-serif;font-size:12px;color:var(--leaf);font-weight:500;">🗺 CartoDB Voyager</button>
+      <button onclick="changeTile('osm');setActiveTile(this)" class="tile-select-btn" style="display:flex;align-items:center;gap:8px;padding:8px 12px;border:1.5px solid var(--border);border-radius:8px;background:transparent;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:12px;color:var(--muted);">🌍 OpenStreetMap</button>
+      <button onclick="changeTile('satellite');setActiveTile(this)" class="tile-select-btn" style="display:flex;align-items:center;gap:8px;padding:8px 12px;border:1.5px solid var(--border);border-radius:8px;background:transparent;cursor:pointer;font-family:'DM Sans',sans-serif;font-size:12px;color:var(--muted);">🛰 Спутниктік</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════ HELP MODAL ════ -->
+<div id="help-modal" style="position:fixed;inset:0;background:rgba(10,25,15,.6);z-index:2500;display:none;place-items:center;backdrop-filter:blur(4px);" onclick="if(event.target===this)closeHelpModal()">
+  <div style="background:var(--card);border-radius:16px;width:500px;max-width:94vw;max-height:88vh;overflow-y:auto;box-shadow:0 24px 60px rgba(0,0,0,.3);">
+    <div style="background:linear-gradient(135deg,var(--leaf),var(--pine));padding:20px 24px;border-radius:16px 16px 0 0;display:flex;justify-content:space-between;align-items:center;">
+      <div><div style="font-family:'Unbounded',sans-serif;font-size:16px;font-weight:700;color:#fff;">❓ Анықтама</div><div style="font-size:12px;color:rgba(255,255,255,.8);margin-top:2px;">Қолдану нұсқаулығы</div></div>
+      <button onclick="closeHelpModal()" style="background:rgba(255,255,255,.15);border:none;color:#fff;width:30px;height:30px;border-radius:50%;cursor:pointer;font-size:16px;display:grid;place-items:center;">✕</button>
+    </div>
+    <div style="padding:20px 24px;display:flex;flex-direction:column;gap:10px;">
+      <div style="padding:14px;background:var(--bg);border-radius:10px;display:flex;gap:12px;"><span style="font-size:24px;">🗺</span><div><div style="font-size:13px;font-weight:600;color:var(--text);margin-bottom:3px;">Карта</div><div style="font-size:12px;color:var(--muted);line-height:1.5;">Картаны басып жаңа жасыл аймақ қосыңыз. Маркерді басып толық ақпарат алыңыз.</div></div></div>
+      <div style="padding:14px;background:var(--bg);border-radius:10px;display:flex;gap:12px;"><span style="font-size:24px;">🔍</span><div><div style="font-size:13px;font-weight:600;color:var(--text);margin-bottom:3px;">Іздеу және фильтрлеу</div><div style="font-size:12px;color:var(--muted);line-height:1.5;">Іздеу жолына атауды теріп аймақтарды табыңыз. Фильтр батырмаларымен түрі бойынша сүзіңіз.</div></div></div>
+      <div style="padding:14px;background:var(--bg);border-radius:10px;display:flex;gap:12px;"><span style="font-size:24px;">🧭</span><div><div style="font-size:13px;font-weight:600;color:var(--text);margin-bottom:3px;">Бағыт салу</div><div style="font-size:12px;color:var(--muted);line-height:1.5;">Нысан панеліндегі «Бағыт» батырмасын басыңыз. Жаяу, велосипед немесе көлік таңдаңыз.</div></div></div>
+      <div style="padding:14px;background:var(--bg);border-radius:10px;display:flex;gap:12px;"><span style="font-size:24px;">📸</span><div><div style="font-size:13px;font-weight:600;color:var(--text);margin-bottom:3px;">Фото жүктеу</div><div style="font-size:12px;color:var(--muted);line-height:1.5;">Нысан панелінде санатты таңдап сурет жүктеңіз. Тіркелу қажет.</div></div></div>
+      <div style="padding:14px;background:var(--bg);border-radius:10px;display:flex;gap:12px;"><span style="font-size:24px;">🚩</span><div><div style="font-size:13px;font-weight:600;color:var(--text);margin-bottom:3px;">Мәселе белгілеу</div><div style="font-size:12px;color:var(--muted);line-height:1.5;">Мәселе санатын басып белгілеңіз. Шағым жіберу үшін тіркелу қажет.</div></div></div>
+      <div style="padding:14px;background:var(--bg);border-radius:10px;display:flex;gap:12px;"><span style="font-size:24px;">⭐</span><div><div style="font-size:13px;font-weight:600;color:var(--text);margin-bottom:3px;">Таңдаулылар</div><div style="font-size:12px;color:var(--muted);line-height:1.5;">Жұлдызша батырмасын басып нысанды таңдаулыларға қосыңыз.</div></div></div>
+      <div style="padding:14px;background:var(--bg);border-radius:10px;display:flex;gap:12px;"><span style="font-size:24px;">🏙</span><div><div style="font-size:13px;font-weight:600;color:var(--text);margin-bottom:3px;">3D режим</div><div style="font-size:12px;color:var(--muted);line-height:1.5;">«3D» батырмасын басып үш өлшемді картаға өтіңіз.</div></div></div>
+      <div style="padding:14px;background:var(--bg);border-radius:10px;display:flex;gap:12px;"><span style="font-size:24px;">📊</span><div><div style="font-size:13px;font-weight:600;color:var(--text);margin-bottom:3px;">Статистика</div><div style="font-size:12px;color:var(--muted);line-height:1.5;">«Статистика» немесе «Экология» бөлімін ашып экологиялық деректерді қараңыз.</div></div></div>
+      <button onclick="closeHelpModal()" style="margin-top:8px;padding:12px;background:var(--leaf);color:#fff;border:none;border-radius:10px;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:600;cursor:pointer;">Түсінікті, жабу</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/map.js"></script>
+<script src="js/detail.js"></script>
+<script src="js/routing.js"></script>
+<script src="js/geo3d.js"></script>
+<script src="js/dashboard.js"></script>
+<script src="js/views.js"></script>
+</body>
+</html>
